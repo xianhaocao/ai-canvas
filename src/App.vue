@@ -1,22 +1,34 @@
 <script setup>
 import { ref } from 'vue'
 import ImageHistory from './components/ImageHistory.vue'
+import PromptEditor from './components/PromptEditor.vue'
+import ProgressBar from './components/ProgressBar.vue'
 import { useImageHistory } from './composables/useImageHistory'
 
 const { addItem } = useImageHistory()
 const promptInput = ref('')
 const isGenerating = ref(false)
 const previewImage = ref(null)
+const showProgress = ref(false)
+const tokenLimitExceeded = ref(false)
 
 // 模拟图像生成
 const generateImage = async () => {
-  if (!promptInput.value.trim()) return
+  if (!promptInput.value.trim() || tokenLimitExceeded.value) return
   
   isGenerating.value = true
+  showProgress.value = true
   
   try {
-    // 模拟 API 调用延迟
-    await new Promise(resolve => setTimeout(resolve, 1500))
+    // 模拟 API 调用延迟（更长时间以展示进度条）
+    const totalTime = 3000
+    const steps = 10
+    const stepTime = totalTime / steps
+    
+    // 模拟进度更新
+    for (let i = 0; i <= steps; i++) {
+      await new Promise(resolve => setTimeout(resolve, stepTime))
+    }
     
     // 生成随机图像 URL（使用 picsum.photos）
     const width = 512
@@ -45,7 +57,13 @@ const generateImage = async () => {
     console.error('生成图像失败:', error)
   } finally {
     isGenerating.value = false
+    showProgress.value = false
   }
+}
+
+// 处理 token 限制
+const handleTokenLimitExceeded = (exceeded) => {
+  tokenLimitExceeded.value = exceeded
 }
 </script>
 
@@ -60,21 +78,28 @@ const generateImage = async () => {
     <main class="app-main">
       <!-- 左侧：图像生成区域 -->
       <section class="generate-section">
-        <div class="input-group">
-          <textarea
-            v-model="promptInput"
-            placeholder="输入您的图像描述..."
-            rows="3"
-            :disabled="isGenerating"
-          ></textarea>
-          <button 
-            @click="generateImage"
-            :disabled="isGenerating || !promptInput.trim()"
-            class="generate-btn"
-          >
-            {{ isGenerating ? '生成中...' : '生成图像' }}
-          </button>
-        </div>
+        <PromptEditor
+          v-model="promptInput"
+          :disabled="isGenerating"
+          :max-tokens="1000"
+          @token-limit-exceeded="handleTokenLimitExceeded"
+        />
+        
+        <button 
+          @click="generateImage"
+          :disabled="isGenerating || !promptInput.trim() || tokenLimitExceeded"
+          class="generate-btn"
+        >
+          {{ isGenerating ? '生成中...' : '生成图像' }}
+        </button>
+        
+        <!-- 进度条 -->
+        <ProgressBar
+          :is-active="showProgress"
+          :initial-progress="0"
+          :total-time-estimate="3000"
+          interval="500"
+        />
         
         <!-- 预览区域 -->
         <div class="preview-area">
