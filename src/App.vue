@@ -1,30 +1,250 @@
 <script setup>
-import HelloWorld from './components/HelloWorld.vue'
+import { ref } from 'vue'
+import ImageHistory from './components/ImageHistory.vue'
+import { useImageHistory } from './composables/useImageHistory'
+
+const { addItem } = useImageHistory()
+const promptInput = ref('')
+const isGenerating = ref(false)
+const previewImage = ref(null)
+
+// 模拟图像生成
+const generateImage = async () => {
+  if (!promptInput.value.trim()) return
+  
+  isGenerating.value = true
+  
+  try {
+    // 模拟 API 调用延迟
+    await new Promise(resolve => setTimeout(resolve, 1500))
+    
+    // 生成随机图像 URL（使用 picsum.photos）
+    const width = 512
+    const height = 512
+    const randomId = Math.floor(Math.random() * 1000)
+    const imageUrl = `https://picsum.photos/id/${randomId}/${width}/${height}`
+    
+    // 添加到历史记录
+    await addItem({
+      imageUrl: imageUrl,
+      prompt: promptInput.value,
+      metadata: {
+        width,
+        height,
+        model: 'DALL-E 3',
+        timestamp: new Date().toISOString()
+      }
+    })
+    
+    // 显示预览
+    previewImage.value = imageUrl
+    
+    // 清空输入
+    promptInput.value = ''
+  } catch (error) {
+    console.error('生成图像失败:', error)
+  } finally {
+    isGenerating.value = false
+  }
+}
 </script>
 
 <template>
-  <div>
-    <a href="https://vite.dev" target="_blank">
-      <img src="/vite.svg" class="logo" alt="Vite logo" />
-    </a>
-    <a href="https://vuejs.org/" target="_blank">
-      <img src="./assets/vue.svg" class="logo vue" alt="Vue logo" />
-    </a>
+  <div class="app-container">
+    <!-- 顶部导航栏 -->
+    <header class="app-header">
+      <h1>AI 图像生成器</h1>
+    </header>
+    
+    <!-- 主内容区域 -->
+    <main class="app-main">
+      <!-- 左侧：图像生成区域 -->
+      <section class="generate-section">
+        <div class="input-group">
+          <textarea
+            v-model="promptInput"
+            placeholder="输入您的图像描述..."
+            rows="3"
+            :disabled="isGenerating"
+          ></textarea>
+          <button 
+            @click="generateImage"
+            :disabled="isGenerating || !promptInput.trim()"
+            class="generate-btn"
+          >
+            {{ isGenerating ? '生成中...' : '生成图像' }}
+          </button>
+        </div>
+        
+        <!-- 预览区域 -->
+        <div class="preview-area">
+          <h3>预览</h3>
+          <div class="preview-container">
+            <img
+              v-if="previewImage"
+              :src="previewImage"
+              alt="预览图像"
+              class="preview-image"
+            />
+            <div v-else class="preview-placeholder">
+              点击"生成图像"按钮开始创作
+            </div>
+          </div>
+        </div>
+      </section>
+      
+      <!-- 右侧：历史记录面板 -->
+      <section class="history-section">
+        <ImageHistory />
+      </section>
+    </main>
   </div>
-  <HelloWorld msg="Vite + Vue" />
 </template>
 
 <style scoped>
-.logo {
-  height: 6em;
-  padding: 1.5em;
-  will-change: filter;
-  transition: filter 300ms;
+.app-container {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: #0f0f0f;
+  color: #fff;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
 }
-.logo:hover {
-  filter: drop-shadow(0 0 2em #646cffaa);
+
+.app-header {
+  padding: 16px 24px;
+  background: #1a1a1a;
+  border-bottom: 1px solid #3a3a3a;
 }
-.logo.vue:hover {
-  filter: drop-shadow(0 0 2em #42b883aa);
+
+.app-header h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.app-main {
+  flex: 1;
+  display: flex;
+  gap: 20px;
+  padding: 20px;
+  overflow: hidden;
+}
+
+.generate-section {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.input-group {
+  display: flex;
+  gap: 12px;
+}
+
+.input-group textarea {
+  flex: 1;
+  padding: 12px;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  background: #1a1a1a;
+  color: #fff;
+  font-size: 14px;
+  resize: vertical;
+  min-height: 80px;
+}
+
+.input-group textarea:focus {
+  outline: none;
+  border-color: #646cff;
+}
+
+.generate-btn {
+  padding: 0 24px;
+  border: none;
+  border-radius: 8px;
+  background: #646cff;
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  align-self: flex-end;
+}
+
+.generate-btn:hover:not(:disabled) {
+  background: #535bf2;
+  transform: translateY(-1px);
+}
+
+.generate-btn:disabled {
+  background: #4a4a4a;
+  cursor: not-allowed;
+}
+
+.preview-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #1a1a1a;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  padding: 16px;
+  overflow: hidden;
+}
+
+.preview-area h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.preview-container {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0f0f0f;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.preview-image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.preview-placeholder {
+  color: #666;
+  font-size: 14px;
+  text-align: center;
+  padding: 40px;
+}
+
+.history-section {
+  width: 350px;
+  height: 100%;
+  background: #1a1a1a;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .app-main {
+    flex-direction: column;
+  }
+  
+  .history-section {
+    width: 100%;
+    height: 300px;
+  }
 }
 </style>
