@@ -2,8 +2,10 @@
 import { ref, computed } from 'vue'
 import draggable from 'vuedraggable'
 import { useLayerStore } from '../stores/layerStore'
+import { useHistoryStore } from '../stores/historyStore'
 
 const layerStore = useLayerStore()
+const historyStore = useHistoryStore()
 const editingLayerId = ref(null)
 const editingName = ref('')
 const selectedLayerIds = ref([])
@@ -12,20 +14,41 @@ const layers = computed(() => layerStore.sortedLayers)
 const selectedLayer = computed(() => layerStore.selectedLayer)
 
 const toggleLayerVisibility = (layerId) => {
-  layerStore.toggleLayerVisibility(layerId)
+  const layer = layerStore.layers.find(l => l.id === layerId)
+  if (layer) {
+    const oldValue = layer.visible
+    layerStore.toggleLayerVisibility(layerId)
+    historyStore.createUpdateLayerPropertyCommand(layerId, 'visible', oldValue, !oldValue)
+  }
 }
 
 const toggleLayerLock = (layerId) => {
-  layerStore.toggleLayerLock(layerId)
+  const layer = layerStore.layers.find(l => l.id === layerId)
+  if (layer) {
+    const oldValue = layer.locked
+    layerStore.toggleLayerLock(layerId)
+    historyStore.createUpdateLayerPropertyCommand(layerId, 'locked', oldValue, !oldValue)
+  }
 }
 
 const updateLayerOpacity = (layerId, event) => {
-  layerStore.updateLayerOpacity(layerId, parseInt(event.target.value))
+  const layer = layerStore.layers.find(l => l.id === layerId)
+  if (layer) {
+    const oldValue = layer.opacity
+    const newValue = parseInt(event.target.value)
+    layerStore.updateLayerOpacity(layerId, newValue)
+    historyStore.createUpdateLayerPropertyCommand(layerId, 'opacity', oldValue, newValue)
+  }
 }
 
 const updateLayerName = (layerId) => {
   if (editingName.value.trim()) {
-    layerStore.updateLayerName(layerId, editingName.value)
+    const layer = layerStore.layers.find(l => l.id === layerId)
+    if (layer) {
+      const oldValue = layer.name
+      layerStore.updateLayerName(layerId, editingName.value)
+      historyStore.createUpdateLayerPropertyCommand(layerId, 'name', oldValue, editingName.value)
+    }
   }
   editingLayerId.value = null
 }
@@ -36,7 +59,13 @@ const startEditingName = (layerId, currentName) => {
 }
 
 const updateLayerBlendMode = (layerId, event) => {
-  layerStore.updateLayerBlendMode(layerId, event.target.value)
+  const layer = layerStore.layers.find(l => l.id === layerId)
+  if (layer) {
+    const oldValue = layer.blendMode
+    const newValue = event.target.value
+    layerStore.updateLayerBlendMode(layerId, newValue)
+    historyStore.createUpdateLayerPropertyCommand(layerId, 'blendMode', oldValue, newValue)
+  }
 }
 
 const deleteLayer = (layerId) => {
@@ -89,9 +118,12 @@ const clearSelection = () => {
 
 const onDragEnd = () => {
   // 拖拽结束后更新图层顺序
+  const layersBefore = [...layerStore.layers]
   layers.value.forEach((layer, index) => {
     layerStore.reorderLayers(layer.id, index)
   })
+  const layersAfter = [...layerStore.layers]
+  historyStore.createReorderLayersCommand(layersBefore, layersAfter)
 }
 
 const blendModes = [

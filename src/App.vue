@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import ImageHistory from './components/ImageHistory.vue'
+import HistoryPanel from './components/HistoryPanel.vue'
 import PromptEditor from './components/PromptEditor.vue'
 import ProgressBar from './components/ProgressBar.vue'
 import LayerManager from './components/LayerManager.vue'
@@ -236,7 +236,7 @@ onMounted(() => {
       
       <!-- 右侧：历史记录面板 -->
       <section class="history-section">
-        <ImageHistory />
+        <HistoryPanel />
       </section>
     </main>
   </div>

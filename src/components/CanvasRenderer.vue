@@ -1,16 +1,19 @@
 <script setup>
 import { ref, onMounted, onUnmounted, watch, computed } from 'vue'
 import { useLayerStore } from '../stores/layerStore'
+import { useHistoryStore } from '../stores/historyStore'
 
 const emit = defineEmits(['export-image'])
 
 const layerStore = useLayerStore()
+const historyStore = useHistoryStore()
 
 const canvasRef = ref(null)
 const isDrawing = ref(false)
 const lastX = ref(0)
 const lastY = ref(0)
 const drawingMode = ref('brush')
+const saveHistory = ref(null) // 用于保存绘图历史的回调函数
 const brushSize = ref(5)
 const brushColor = ref('#000000')
 const fillColor = ref('#ffffff')
@@ -105,6 +108,9 @@ const startDrawing = (e) => {
   } else if (drawingMode.value === 'rectangle' || drawingMode.value === 'circle' || drawingMode.value === 'ellipse') {
     // 形状工具只需要记录起点
   }
+  
+  // 创建绘图历史记录命令
+  saveHistory.value = historyStore.createDrawCommand(selectedLayer.value.id)
 }
 
 // 绘制中
@@ -176,6 +182,12 @@ const stopDrawing = () => {
   
   layerContext.closePath()
   renderAllLayers()
+  
+  // 保存绘图历史记录
+  if (saveHistory.value) {
+    saveHistory.value()
+    saveHistory.value = null
+  }
 }
 
 // 添加图像到当前图层
@@ -183,6 +195,9 @@ const addImageToLayer = async (url) => {
   if (!selectedLayer.value) return
   
   try {
+    // 创建绘图历史记录命令
+    const saveHistory = historyStore.createDrawCommand(selectedLayer.value.id)
+    
     const img = new Image()
     img.crossOrigin = 'anonymous'
     
@@ -210,6 +225,7 @@ const addImageToLayer = async (url) => {
     layerContext.drawImage(img, x, y, img.width * scale, img.height * scale)
     
     renderAllLayers()
+    saveHistory() // 保存历史记录
     return true
   } catch (error) {
     console.error('添加图像失败:', error)
@@ -222,8 +238,11 @@ const clearCurrentLayer = () => {
   if (!selectedLayer.value) return
   
   if (confirm('确定要清空当前图层吗？')) {
+    // 创建绘图历史记录命令
+    const saveHistory = historyStore.createDrawCommand(selectedLayer.value.id)
     layerStore.clearLayer(selectedLayer.value.id)
     renderAllLayers()
+    saveHistory() // 保存历史记录
   }
 }
 
