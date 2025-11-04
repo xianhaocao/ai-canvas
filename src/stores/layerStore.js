@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { useHistoryStore } from './historyStore'
 
 export const useLayerStore = defineStore('layer', {
   state: () => ({
@@ -45,17 +46,27 @@ export const useLayerStore = defineStore('layer', {
       
       this.layers.push(newLayer)
       this.selectLayer(newLayer.id)
+      
+      // 记录历史
+      const historyStore = useHistoryStore()
+      historyStore.createCreateLayerCommand(newLayer)
+      
       return newLayer
     },
 
     deleteLayer(layerId) {
       const index = this.layers.findIndex(layer => layer.id === layerId)
       if (index !== -1) {
+        const layer = this.layers[index]
         this.layers.splice(index, 1)
         // 如果删除的是选中图层，选中下一个或最后一个
         if (this.selectedLayerId === layerId) {
           this.selectedLayerId = this.layers.length > 0 ? this.layers[Math.max(0, index - 1)].id : null
         }
+        
+        // 记录历史
+        const historyStore = useHistoryStore()
+        historyStore.createDeleteLayerCommand(layer)
       }
     },
 
@@ -142,9 +153,16 @@ export const useLayerStore = defineStore('layer', {
       mergedLayer.context.globalAlpha = 1
       mergedLayer.context.globalCompositeOperation = 'source-over'
 
+      // 记录历史
+      const historyStore = useHistoryStore()
+      historyStore.createMergeLayersCommand(mergedLayer, layersToMerge)
+
       // 删除被合并的图层
       layersToMerge.forEach(layer => {
-        this.deleteLayer(layer.id)
+        const index = this.layers.findIndex(l => l.id === layer.id)
+        if (index !== -1) {
+          this.layers.splice(index, 1)
+        }
       })
 
       return mergedLayer
